@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>羊奶配送管理系統</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入字體與 Bento UI 風格微調 -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap');
+        body { font-family: 'Noto Sans TC', sans-serif; background-color: #f3f4f6; }
+        .bento-card {
+            background: #ffffff;
+            border-radius: 1.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            padding: 1.5rem;
+            border: 2px solid #e5e7eb;
+        }
+        /* 司機友善高對比 */
+        .driver-text { color: #111827; font-weight: 900; letter-spacing: 0.05em; }
+        .driver-highlight { background-color: #fef08a; padding: 0.2rem 0.5rem; border-radius: 0.5rem; }
+    </style>
+</head>
+<body class="pb-24">
+    <!-- Vue 3 App 掛載點 -->
+    <div id="app" class="max-w-md mx-auto p-4">
+        
+        <!-- 頂部標題 -->
+        <header class="mb-6 mt-4">
+            <h1 class="text-3xl font-black text-gray-900 tracking-wider">配送管理 <span class="text-blue-600">Pro</span></h1>
+            <p class="text-sm text-gray-500 font-bold mt-1">即時同步狀態：<span class="text-green-600">● 連線中</span></p>
+        </header>
+
+        <!-- 視圖：🚛 每日配送 (高對比外送模式) -->
+        <div v-show="activeTab === 'daily'" class="space-y-4">
+            <div class="bento-card border-l-8 border-l-blue-600">
+                <div class="flex justify-between items-center mb-2">
+                    <h2 class="text-2xl driver-text">清水 - 小舖</h2>
+                    <span class="bg-blue-100 text-blue-800 text-xs font-bold px-2 py-1 rounded-full">處理中</span>
+                </div>
+                <div class="grid grid-cols-2 gap-4 mt-4">
+                    <div class="bg-gray-50 p-3 rounded-xl text-center border-2 border-gray-200">
+                        <p class="text-sm text-gray-500 font-bold mb-1">大瓶 950g</p>
+                        <p class="text-3xl driver-text driver-highlight">6</p>
+                    </div>
+                    <div class="bg-gray-50 p-3 rounded-xl text-center border-2 border-gray-200">
+                        <p class="text-sm text-gray-500 font-bold mb-1">中瓶 500g</p>
+                        <p class="text-3xl driver-text">4</p>
+                    </div>
+                </div>
+                <button class="w-full mt-4 bg-gray-900 text-white font-bold text-lg py-3 rounded-xl active:scale-95 transition-transform">
+                    ✅ 標記已送達
+                </button>
+            </div>
+            
+            <!-- 更多 Bento Cards 可由 Firebase v-for 生成 -->
+        </div>
+
+        <!-- 視圖：📝 長期合約 (資料分離區) -->
+        <div v-show="activeTab === 'contracts'" class="space-y-4">
+            <div class="bento-card">
+                <h2 class="text-xl font-bold text-gray-800 mb-4">固定合約客戶清單</h2>
+                <div class="space-y-3">
+                    <div class="flex justify-between items-center pb-3 border-b-2 border-gray-100">
+                        <div>
+                            <p class="font-bold text-gray-800">謝先生 (小舖)</p>
+                            <p class="text-sm text-gray-500">大瓶 x 4</p>
+                        </div>
+                        <button class="text-blue-600 font-bold bg-blue-50 px-3 py-1 rounded-lg">編輯</button>
+                    </div>
+                    <div class="flex justify-between items-center pb-3 border-b-2 border-gray-100">
+                        <div>
+                            <p class="font-bold text-gray-800">布魯克 (清水)</p>
+                            <p class="text-sm text-gray-500">大瓶 x 2</p>
+                        </div>
+                        <button class="text-blue-600 font-bold bg-blue-50 px-3 py-1 rounded-lg">編輯</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 視圖：⚙️ 編輯/新增 -->
+        <div v-show="activeTab === 'edit'" class="space-y-4">
+            <div class="bento-card">
+                <h2 class="text-xl font-bold text-gray-800 mb-4">新增臨時配送紀錄</h2>
+                <form @submit.prevent="addRecord" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 mb-1">配送地點</label>
+                        <select class="w-full border-2 border-gray-300 rounded-xl p-3 font-bold text-gray-800 bg-gray-50">
+                            <option>本會</option>
+                            <option>清水</option>
+                            <option>小舖</option>
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-1">大瓶數量</label>
+                            <input type="number" class="w-full border-2 border-gray-300 rounded-xl p-3 font-bold text-center text-xl" value="0">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-1">中瓶數量</label>
+                            <input type="number" class="w-full border-2 border-gray-300 rounded-xl p-3 font-bold text-center text-xl" value="0">
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full bg-blue-600 text-white font-bold text-lg py-3 rounded-xl shadow-lg active:scale-95 transition-transform">
+                        💾 儲存並同步至雲端
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- 底部導航列 (針對 iPhone 15 底部安全區優化) -->
+        <nav class="fixed bottom-0 left-0 w-full bg-white border-t-2 border-gray-200 pb-safe">
+            <div class="max-w-md mx-auto flex justify-around">
+                <button @click="activeTab = 'daily'" :class="{'text-blue-600 border-t-4 border-blue-600': activeTab === 'daily', 'text-gray-400': activeTab !== 'daily'}" class="flex-1 py-4 font-bold transition-colors">
+                    <span class="block text-xl mb-1">🚛</span>每日任務
+                </button>
+                <button @click="activeTab = 'contracts'" :class="{'text-blue-600 border-t-4 border-blue-600': activeTab === 'contracts', 'text-gray-400': activeTab !== 'contracts'}" class="flex-1 py-4 font-bold transition-colors">
+                    <span class="block text-xl mb-1">📝</span>長期合約
+                </button>
+                <button @click="activeTab = 'edit'" :class="{'text-blue-600 border-t-4 border-blue-600': activeTab === 'edit', 'text-gray-400': activeTab !== 'edit'}" class="flex-1 py-4 font-bold transition-colors">
+                    <span class="block text-xl mb-1">⚙️</span>新增編輯
+                </button>
+            </div>
+        </nav>
+    </div>
+
+    <!-- ES Module 匯入 Vue 與 Firebase -->
+    <script type="module">
+        import { createApp, ref, onMounted } from 'https://unpkg.com/vue@3/dist/vue.esm-browser.js'
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js'
+        import { getDatabase, ref as dbRef, onValue, set, push } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js'
+
+        // 您的 Firebase 設定檔
+        const firebaseConfig = {
+            apiKey: "AIzaSyB6D9vh6J2mdnjz2VXEVe99oi7oLF-irFo",
+            authDomain: "crm-ts-1225-001.firebaseapp.com",
+            databaseURL: "https://crm-ts-1225-001-default-rtdb.firebaseio.com",
+            projectId: "crm-ts-1225-001",
+            storageBucket: "crm-ts-1225-001.firebasestorage.app",
+            messagingSenderId: "925760221722",
+            appId: "1:925760221722:web:1aeda0b82f1f16b8dcd7a3"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const database = getDatabase(app);
+
+        createApp({
+            setup() {
+                // 分頁狀態管理
+                const activeTab = ref('daily');
+                
+                // 資料響應區塊 (可後續綁定 Firebase)
+                const dailyTasks = ref([]);
+                const contracts = ref([]);
+
+                onMounted(() => {
+                    // 這裡可以寫入 Firebase 讀取邏輯
+                    // const tasksRef = dbRef(database, 'daily_tasks');
+                    // onValue(tasksRef, (snapshot) => { ... });
+                });
+
+                const addRecord = () => {
+                    alert('已準備好寫入資料庫！');
+                    // 這裡加入 Firebase 寫入邏輯
+                };
+
+                return {
+                    activeTab,
+                    dailyTasks,
+                    contracts,
+                    addRecord
+                }
+            }
+        }).mount('#app')
+    </script>
+    
+    <!-- 處理 iPhone 底部安全區 (Safe Area) -->
+    <style>
+        .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+    </style>
+</body>
+</html>
