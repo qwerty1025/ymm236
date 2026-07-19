@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>羊奶配送管理系統 Pro Max (Firebase雲端版)</title>
+    <title>羊奶配送管理系統 Pro Max (合約整合雲端版)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
     <style>
@@ -22,7 +22,7 @@
         .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         input[type="radio"]:checked + div { background-color: #2563eb; color: white; border-color: #2563eb; }
         .org-radio:checked + div { background-color: #1e3a8a; color: white; border-color: #1e3a8a; }
-        input[type="date"]::-webkit-calendar-picker-indicator { background: transparent; bottom: 0; color: transparent; cursor: pointer; height: auto; left: 0; position: absolute; right: 0; top: 0; width: auto; }
+        /* 移除之前隱藏原生 date icon 的 hack，讓原生行事曆按鈕正常顯示 */
     </style>
 </head>
 <body class="pb-safe relative">
@@ -33,7 +33,7 @@
                 <div>
                     <h1 class="text-3xl font-black text-gray-900 tracking-wider">配送管理 <span class="text-blue-600">Pro</span></h1>
                     <div class="flex items-center gap-2 mt-1">
-                        <span class="text-sm text-gray-500 font-bold">雲端同步版</span>
+                        <span class="text-sm text-gray-500 font-bold">雲端同步版 (含業務合約)</span>
                         <span v-if="isSyncing" class="flex h-3 w-3 relative">
                           <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
                           <span class="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
@@ -45,20 +45,24 @@
 
         <div v-show="activeTab === 'daily'" class="space-y-4">
             <div class="bento-card bg-gray-900 border-none text-white">
-                <h2 class="text-xl font-bold text-gray-400 mb-1">📊 {{ currentMonthTitle }} 牧場總進帳</h2>
-                <div class="text-4xl font-black text-green-400 tracking-wider mb-4">
-                    $ {{ currentMonthStats.ranchRevenue.toLocaleString() }}
+                <div class="flex items-center justify-between mb-1">
+                    <button @click="nextMonth" class="text-gray-400 p-2 hover:bg-gray-800 rounded-lg font-black">&lt;</button>
+                    <h2 class="text-xl font-bold text-gray-300">📊 {{ displayMonthTitle }} 總進帳</h2>
+                    <button @click="prevMonth" class="text-gray-400 p-2 hover:bg-gray-800 rounded-lg font-black" :class="{'opacity-0 pointer-events-none': currentMonthIndex === 0}">&gt;</button>
+                </div>
+                <div class="text-4xl font-black text-green-400 tracking-wider mb-4 text-center">
+                    $ {{ selectedMonthStats.ranchRevenue.toLocaleString() }}
                 </div>
                 <div class="grid grid-cols-2 gap-4 text-sm font-bold border-t border-gray-700 pt-4">
-                    <div>店端銷售額：<span class="text-blue-300">$ {{ currentMonthStats.storeSales.toLocaleString() }}</span></div>
-                    <div>店端總毛利：<span class="text-yellow-500">$ {{ currentMonthStats.storeProfit.toLocaleString() }}</span></div>
+                    <div>店端銷售額：<span class="text-blue-300">$ {{ selectedMonthStats.storeSales.toLocaleString() }}</span></div>
+                    <div>店端總毛利：<span class="text-yellow-500">$ {{ selectedMonthStats.storeProfit.toLocaleString() }}</span></div>
                 </div>
             </div>
             
             <div class="bento-card border-l-8 border-l-blue-600">
                 <div class="flex justify-between items-center mb-2">
                     <h2 class="text-2xl driver-text">今日編輯中數量</h2>
-                    <span class="bg-blue-100 text-blue-800 text-xs font-bold px-2 py-1 rounded-full">編輯中</span>
+                    <span class="bg-blue-100 text-blue-800 text-xs font-bold px-2 py-1 rounded-full">未儲存</span>
                 </div>
                 <div class="grid grid-cols-2 gap-4 mt-4">
                     <div class="bg-gray-50 p-3 rounded-xl text-center border-2 border-gray-200">
@@ -151,20 +155,15 @@
             <div class="bento-card" :class="{'border-blue-500 shadow-blue-100 shadow-lg': isEditing}">
                 <div class="flex justify-between items-center mb-4">
                     <h2 class="text-xl font-bold text-gray-800">
-                        {{ isEditing ? '📝 編輯歷史紀錄' : '✨ 新增今日配送' }}
+                        {{ isEditing ? '📝 編輯歷史紀錄' : '✨ 新增今日任務' }}
                     </h2>
                     <button v-if="isEditing" @click="cancelEdit" class="text-sm text-red-500 font-bold px-2 py-1 bg-red-50 rounded-md">取消編輯</button>
                 </div>
                 
                 <div class="space-y-4">
-                    <div class="relative">
-                        <div class="relative">
-                            <input type="date" v-model="form.rawDate" class="w-full border-2 border-gray-300 rounded-xl p-3 font-bold text-gray-800 bg-gray-50 z-10 relative opacity-0">
-                            <div class="absolute inset-0 flex items-center justify-between px-4 border-2 border-gray-300 rounded-xl bg-gray-50 pointer-events-none">
-                                <span class="font-bold text-lg text-gray-800">{{ formattedDateTitle }}</span>
-                                <span>📅</span>
-                            </div>
-                        </div>
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 mb-1">選擇日期</label>
+                        <input type="date" v-model="form.rawDate" class="w-full border-2 border-gray-300 rounded-xl p-3 font-bold text-gray-800 bg-gray-50 outline-none focus:border-blue-500">
                     </div>
 
                     <div>
@@ -191,20 +190,28 @@
                         </div>
                     </div>
 
-                    <div v-if="currentFormData" class="grid grid-cols-2 gap-4 bg-gray-50 p-4 rounded-xl border-2 border-gray-200 relative">
+                    <div v-if="currentFormData" class="grid grid-cols-1 gap-4 bg-gray-50 p-4 rounded-xl border-2 border-gray-200 relative">
                         <div class="absolute -top-3 right-4 bg-yellow-100 text-yellow-800 text-[10px] font-bold px-2 py-1 rounded-full border border-yellow-300">
                             定價依據：{{ getBranchName(currentOrgId, currentBranchId) }}
                         </div>
                         
                         <div>
                             <label class="block text-sm font-bold text-gray-700 mb-1">大瓶 950g</label>
-                            <input type="number" v-model.number="currentFormData.big" class="w-full border-2 border-gray-300 rounded-xl p-3 font-bold text-center text-2xl text-blue-600">
+                            <div class="flex items-center bg-white border-2 border-gray-300 rounded-xl overflow-hidden">
+                                <button @click="currentFormData.big > 0 ? currentFormData.big-- : null" class="px-5 py-3 bg-gray-200 text-gray-700 font-black text-2xl hover:bg-gray-300 active:bg-gray-400">-</button>
+                                <input type="number" v-model.number="currentFormData.big" class="w-full bg-transparent p-2 font-black text-center text-2xl text-blue-600 outline-none">
+                                <button @click="currentFormData.big++" class="px-5 py-3 bg-gray-200 text-gray-700 font-black text-2xl hover:bg-gray-300 active:bg-gray-400">+</button>
+                            </div>
                         </div>
                         <div>
                             <label class="block text-sm font-bold text-gray-700 mb-1">中/小瓶 500g</label>
-                            <input type="number" v-model.number="currentFormData.small" class="w-full border-2 border-gray-300 rounded-xl p-3 font-bold text-center text-2xl text-blue-600">
+                            <div class="flex items-center bg-white border-2 border-gray-300 rounded-xl overflow-hidden">
+                                <button @click="currentFormData.small > 0 ? currentFormData.small-- : null" class="px-5 py-3 bg-gray-200 text-gray-700 font-black text-2xl hover:bg-gray-300 active:bg-gray-400">-</button>
+                                <input type="number" v-model.number="currentFormData.small" class="w-full bg-transparent p-2 font-black text-center text-2xl text-blue-600 outline-none">
+                                <button @click="currentFormData.small++" class="px-5 py-3 bg-gray-200 text-gray-700 font-black text-2xl hover:bg-gray-300 active:bg-gray-400">+</button>
+                            </div>
                         </div>
-                        <div class="col-span-2">
+                        <div>
                             <label class="block text-sm font-bold text-gray-700 mb-1">備註</label>
                             <input type="text" v-model="currentFormData.note" placeholder="例如：少送1瓶..." class="w-full border-2 border-gray-300 rounded-xl p-3 font-bold text-gray-600">
                         </div>
@@ -213,13 +220,89 @@
                     <button @click="saveRecord" class="w-full bg-blue-600 text-white font-black text-lg py-3 rounded-xl shadow-lg active:scale-95 transition-transform flex justify-center items-center gap-2 mt-4" :disabled="isSyncing">
                         <span>{{ isSyncing ? '☁️ 雲端同步中...' : (isEditing ? '💾 更新至 Firebase' : '💾 寫入 Firebase') }}</span>
                     </button>
+                </div>
+            </div>
+        </div>
 
-                    <div class="pt-6 border-t-2 border-gray-100">
-                        <label class="block text-sm font-bold text-gray-700 mb-2">自動產生報告</label>
-                        <textarea v-model="generatedText" rows="12" class="w-full border-2 border-gray-300 rounded-xl p-3 text-sm font-bold text-gray-700 bg-gray-100 mb-2" readonly></textarea>
-                        <button @click="copyToClipboard" class="w-full bg-gray-900 text-white font-bold text-lg py-3 rounded-xl shadow-lg active:scale-95 transition-transform flex justify-center items-center gap-2">
-                            <span>📋 一鍵複製報告文字</span>
-                        </button>
+        <div v-show="activeTab === 'contracts'" class="space-y-4">
+            <div class="bento-card border-t-8 border-t-blue-600" :class="{'border-blue-500 shadow-blue-100 shadow-lg border-t-4': isEditingContract}">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold text-gray-800">
+                        {{ isEditingContract ? '📝 編輯客戶合約' : '🤝 新增週期合約' }}
+                    </h2>
+                    <button v-if="isEditingContract" @click="cancelEditContract" class="text-sm text-red-500 font-bold px-2 py-1 bg-red-50 rounded-md">取消編輯</button>
+                </div>
+                
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 mb-1">客戶姓名 / 單位</label>
+                        <input type="text" v-model="contractForm.name" placeholder="例如：王太太 (三峽區)" class="w-full border-2 border-gray-300 rounded-xl p-3 font-bold text-gray-800 bg-gray-50 outline-none focus:border-blue-500">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-1">總期數(次)</label>
+                            <div class="flex items-center bg-gray-50 border-2 border-gray-300 rounded-xl overflow-hidden">
+                                <button @click="contractForm.count > 1 ? contractForm.count-- : null" class="px-4 py-2 bg-gray-200 text-gray-700 font-black text-xl hover:bg-gray-300 active:bg-gray-400">-</button>
+                                <input type="number" v-model.number="contractForm.count" class="w-full bg-transparent p-2 font-black text-center text-xl text-blue-600 outline-none" min="1">
+                                <button @click="contractForm.count++" class="px-4 py-2 bg-gray-200 text-gray-700 font-black text-xl hover:bg-gray-300 active:bg-gray-400">+</button>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-1">交易總金額($)</label>
+                            <input type="number" v-model.number="contractForm.amount" class="w-full border-2 border-gray-300 rounded-xl p-3 font-black text-center text-xl text-green-600 bg-gray-50 outline-none focus:border-blue-500">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-1">起始配送日</label>
+                            <input type="date" v-model="contractForm.startDate" class="w-full border-2 border-gray-300 rounded-xl p-3 font-bold text-gray-800 bg-gray-50 outline-none focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-1">付款日期</label>
+                            <input type="date" v-model="contractForm.payDate" class="w-full border-2 border-gray-300 rounded-xl p-3 font-bold text-gray-800 bg-gray-50 outline-none focus:border-blue-500">
+                        </div>
+                    </div>
+
+                    <button @click="saveContract" class="w-full bg-blue-600 text-white font-black text-lg py-3 rounded-xl shadow-lg active:scale-95 transition-transform flex justify-center items-center gap-2 mt-2">
+                        <span>{{ isEditingContract ? '💾 更新客戶合約' : '💾 儲存並加入名單' }}</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="bento-card border-dashed border-gray-300 bg-gray-50">
+                <h2 class="text-lg font-bold text-gray-800 mb-3">📱 客服訊息預覽 (依上方條件即時生成)</h2>
+                <textarea v-model="contractGeneratedText" rows="10" class="w-full border-2 border-gray-300 rounded-xl p-3 text-sm font-bold text-gray-700 bg-white mb-3 outline-none shadow-inner" readonly></textarea>
+                <button @click="copyContractMessage" class="w-full bg-gray-900 text-white font-bold text-md py-3 rounded-xl shadow active:scale-95 transition-transform flex justify-center items-center gap-2">
+                    <span>📋 複製訊息傳送給 {{ contractForm.name || '客戶' }}</span>
+                </button>
+            </div>
+
+            <div class="bento-card p-4">
+                <div class="flex justify-between items-end mb-4 border-b pb-2">
+                    <h2 class="text-xl font-bold text-gray-800">📋 合約紀錄清單</h2>
+                    <span class="text-sm font-bold text-gray-500">共 {{ contractsList.length }} 筆</span>
+                </div>
+                
+                <div class="space-y-3 max-h-80 overflow-y-auto pr-1">
+                    <div v-for="c in contractsList" :key="c.id" class="bg-gray-50 border border-gray-200 rounded-xl p-3 relative">
+                        <div class="flex justify-between items-start mb-1">
+                            <h3 class="font-bold text-blue-800 text-lg">{{ c.name }}</h3>
+                            <div class="flex gap-2">
+                                <button @click="editContract(c)" class="text-xs bg-gray-200 hover:bg-gray-300 text-gray-700 px-2 py-1 rounded font-bold">✏️</button>
+                                <button @click="deleteContract(c)" class="text-xs bg-red-100 hover:bg-red-200 text-red-600 px-2 py-1 rounded font-bold">🗑️</button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 text-xs font-bold text-gray-600 gap-1">
+                            <div>起日: {{ c.startDate }}</div>
+                            <div>期數: {{ c.count }} 次</div>
+                            <div>付日: {{ c.payDate }}</div>
+                            <div class="text-green-600">總額: ${{ c.amount }}</div>
+                        </div>
+                    </div>
+                    <div v-if="contractsList.length === 0" class="text-center text-sm text-gray-400 py-4 font-bold">
+                        尚無合約紀錄。
                     </div>
                 </div>
             </div>
@@ -236,35 +319,53 @@
             </div>
             
             <div class="bento-card border-dashed border-gray-300">
-                <h2 class="text-xl font-bold text-gray-800 mb-4">📍 目前預設通路與定價表</h2>
-                <div class="text-xs text-gray-600 space-y-2 max-h-60 overflow-y-auto">
-                    <div v-for="(org, orgId) in orgConfig" :key="orgId" class="border-b pb-2">
-                        <span class="font-bold text-blue-800">{{ org.name }}</span>
-                        <div v-for="branch in org.branches" :key="branch.id" class="ml-2 mt-1 flex justify-between bg-gray-50 p-1 rounded">
-                            <span>{{ branch.name }}</span>
-                            <span class="text-gray-500">
-                                大: ${{branch.prices.big.cost}}/${{branch.prices.big.retail}} | 
-                                小: ${{branch.prices.small.cost}}/${{branch.prices.small.retail}}
-                            </span>
+                <h2 class="text-xl font-bold text-gray-800 mb-4">📍 預設通路與定價表設定</h2>
+                <div class="text-xs text-gray-600 space-y-4 max-h-[500px] overflow-y-auto">
+                    <div v-for="(org, orgId) in orgConfig" :key="orgId" class="border-b-2 border-gray-200 pb-4">
+                        <span class="font-black text-blue-800 text-sm block mb-2">{{ org.name }}</span>
+                        <div v-for="branch in org.branches" :key="branch.id" class="ml-2 mt-2 bg-gray-50 p-2 rounded-lg border border-gray-200">
+                            <div class="font-bold text-gray-800 mb-2">{{ branch.name }}</div>
+                            <div class="grid grid-cols-2 gap-3 text-xs">
+                                <div>
+                                    <span class="text-gray-500 font-bold">大瓶 (進價 / 零售價)</span>
+                                    <div class="flex gap-1 mt-1">
+                                        <input type="number" v-model.number="branch.prices.big.cost" class="w-full border rounded p-1 text-center font-bold">
+                                        <input type="number" v-model.number="branch.prices.big.retail" class="w-full border rounded p-1 text-center font-bold">
+                                    </div>
+                                </div>
+                                <div>
+                                    <span class="text-gray-500 font-bold">中/小瓶 (進價 / 零售價)</span>
+                                    <div class="flex gap-1 mt-1">
+                                        <input type="number" v-model.number="branch.prices.small.cost" class="w-full border rounded p-1 text-center font-bold">
+                                        <input type="number" v-model.number="branch.prices.small.retail" class="w-full border rounded p-1 text-center font-bold">
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
+                <button @click="saveConfigToCloud" class="w-full bg-gray-900 text-white font-black text-lg py-3 rounded-xl shadow-lg active:scale-95 transition-transform flex justify-center items-center gap-2 mt-4">
+                    <span>💾 儲存定價表至雲端</span>
+                </button>
             </div>
         </div>
 
-        <nav class="fixed bottom-0 left-0 w-full bg-white border-t-2 border-gray-200 pb-8 pt-2 px-2 z-50">
+        <nav class="fixed bottom-0 left-0 w-full bg-white border-t-2 border-gray-200 pb-8 pt-2 px-1 z-50">
             <div class="max-w-md mx-auto flex justify-between">
                 <button @click="activeTab = 'daily'" :class="{'text-blue-600': activeTab === 'daily', 'text-gray-400': activeTab !== 'daily'}" class="flex-1 flex flex-col items-center font-bold">
-                    <span class="text-2xl mb-1">🚛</span><span class="text-xs">首頁</span>
+                    <span class="text-2xl mb-1">🚛</span><span class="text-[10px]">首頁</span>
                 </button>
                 <button @click="activeTab = 'edit'" :class="{'text-blue-600': activeTab === 'edit', 'text-gray-400': activeTab !== 'edit'}" class="flex-1 flex flex-col items-center font-bold">
-                    <span class="text-2xl mb-1">✏️</span><span class="text-xs">登入</span>
+                    <span class="text-2xl mb-1">✏️</span><span class="text-[10px]">登入</span>
                 </button>
                 <button @click="activeTab = 'history'" :class="{'text-blue-600': activeTab === 'history', 'text-gray-400': activeTab !== 'history'}" class="flex-1 flex flex-col items-center font-bold">
-                    <span class="text-2xl mb-1">📅</span><span class="text-xs">帳單</span>
+                    <span class="text-2xl mb-1">📅</span><span class="text-[10px]">帳單</span>
+                </button>
+                <button @click="activeTab = 'contracts'" :class="{'text-blue-600': activeTab === 'contracts', 'text-gray-400': activeTab !== 'contracts'}" class="flex-1 flex flex-col items-center font-bold relative">
+                    <span class="text-2xl mb-1">🤝</span><span class="text-[10px]">業務</span>
                 </button>
                 <button @click="activeTab = 'settings'" :class="{'text-blue-600': activeTab === 'settings', 'text-gray-400': activeTab !== 'settings'}" class="flex-1 flex flex-col items-center font-bold">
-                    <span class="text-2xl mb-1">⚙️</span><span class="text-xs">設定</span>
+                    <span class="text-2xl mb-1">⚙️</span><span class="text-[10px]">設定</span>
                 </button>
             </div>
         </nav>
@@ -273,9 +374,8 @@
     <script type="module">
         import { createApp, ref, computed, watch, onMounted } from 'https://unpkg.com/vue@3/dist/vue.esm-browser.js'
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
-        import { getDatabase, ref as fbRef, push, onValue, update } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+        import { getDatabase, ref as fbRef, push, onValue, update, remove, set } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
 
-        // 1. Firebase 初始化
         const firebaseConfig = {
             apiKey: "AIzaSyB6D9vh6J2mdnjz2VXEVe99oi7oLF-irFo",
             authDomain: "crm-ts-1225-001.firebaseapp.com",
@@ -287,15 +387,16 @@
         };
         const app = initializeApp(firebaseConfig);
         const db = getDatabase(app);
-        // 使用 daily_tasks 節點，與長期合約分開
-        const DB_PATH = 'daily_tasks'; 
+        
+        const DAILY_DB_PATH = 'daily_tasks'; 
+        const CONTRACTS_DB_PATH = 'contracts'; 
+        const CONFIG_DB_PATH = 'config/orgs';
 
         createApp({
             setup() {
-                const activeTab = ref('edit');
+                const activeTab = ref('edit'); 
                 const isSyncing = ref(false);
                 
-                // 2. 完整建置所有通路與定價表
                 const orgConfig = ref({
                     tucheng: {
                         name: '土城農會',
@@ -324,45 +425,54 @@
                         name: '八里農會',
                         branches: [{ id: 'supermarket', name: '超市', prices: { big: { cost: 140, retail: 180 }, small: { cost: 85, retail: 100 } } }]
                     },
-                    groupbuy: {
-                        name: '團購',
-                        branches: [
-                            { id: 'zhengdang', name: '正當冰', prices: { big: { cost: 145, retail: 170 }, small: { cost: 85, retail: 100 } } },
+                    groupbuy: { name: '團購', branches: [
+                        { id: 'zhengdang', name: '正當冰', prices: { big: { cost: 145, retail: 170 }, small: { cost: 85, retail: 100 } } },
                             { id: 'shengyuan', name: '盛源', prices: { big: { cost: 140, retail: 180 }, small: { cost: 80, retail: 100 } } }
-                        ]
-                    }
+                       ,
+                        { id: 'qiadaohaochu', name: '恰到好處本舖', prices: { big: { cost: 125, retail: 170 }, small: { cost: 85, retail: 100 } } },
+                        { id: 'tashi', name: '踏石生活', prices: { big: { cost: 140, retail: 160 }, small: { cost: 85, retail: 100 } } }
+                    ]}
                 });
+
+                const saveConfigToCloud = async () => {
+                    isSyncing.value = true;
+                    try {
+                        await set(fbRef(db, CONFIG_DB_PATH), orgConfig.value);
+                        alert('✅ 定價表已成功儲存至雲端！');
+                    } catch (e) {
+                        alert('儲存失敗，請檢查網路連線。');
+                    }
+                    isSyncing.value = false;
+                };
 
                 const dbRecords = ref([]);
                 const currentEditId = ref(null);
-                const currentEditFbKey = ref(null); // Firebase Unique Key
+                const currentEditFbKey = ref(null); 
                 const isEditing = computed(() => currentEditId.value !== null);
-                
-                // 帳單過濾器狀態
                 const filterOption = ref('ALL');
 
-                const currentOrgId = ref('tucheng');
-                const currentBranchId = ref('hq');
+                // 預設為三峽農會 - 碧萃
+                const currentOrgId = ref('sanxia');
+                const currentBranchId = ref('bicui');
 
                 watch(currentOrgId, (newOrgId) => {
                     if (orgConfig.value[newOrgId] && orgConfig.value[newOrgId].branches.length > 0) {
                         currentBranchId.value = orgConfig.value[newOrgId].branches[0].id;
                     }
                 });
-
                 const currentOrgBranches = computed(() => orgConfig.value[currentOrgId.value]?.branches || []);
 
-                const createEmptyForm = () => {
+                const getTodayStr = () => {
                     const today = new Date();
                     const offset = today.getTimezoneOffset() * 60000;
-                    const localISOTime = (new Date(today - offset)).toISOString().split('T')[0];
-                    
-                    const newForm = { rawDate: localISOTime, records: {} };
+                    return (new Date(today - offset)).toISOString().split('T')[0];
+                };
+
+                const createEmptyForm = () => {
+                    const newForm = { rawDate: getTodayStr(), records: {} };
                     for (const [orgId, orgData] of Object.entries(orgConfig.value)) {
                         newForm.records[orgId] = {};
-                        orgData.branches.forEach(branch => {
-                            newForm.records[orgId][branch.id] = { big: 0, small: 0, note: '' };
-                        });
+                        orgData.branches.forEach(branch => { newForm.records[orgId][branch.id] = { big: 0, small: 0, note: '' }; });
                     }
                     return newForm;
                 };
@@ -370,39 +480,33 @@
                 const form = ref(createEmptyForm());
                 const currentFormData = computed(() => form.value.records[currentOrgId.value]?.[currentBranchId.value] || null);
 
-                const formattedDateTitle = computed(() => {
-                    if (!form.value.rawDate) return '';
-                    const d = new Date(form.value.rawDate);
+                const formatDateTitle = (dateString) => {
+                    if (!dateString) return '';
+                    const d = new Date(dateString);
                     const m = String(d.getMonth() + 1).padStart(2, '0');
                     const day = String(d.getDate()).padStart(2, '0');
                     const week = ['日','一','二','三','四','五','六'][d.getDay()];
                     return `${m}/${day}週${week}`;
-                });
+                };
+                const formattedDateTitle = computed(() => formatDateTitle(form.value.rawDate));
 
                 const calcBranchFinancials = (orgId, branchId, branchData) => {
                     const branchConfig = orgConfig.value[orgId]?.branches.find(b => b.id === branchId);
                     if (!branchConfig) return { storeSales: 0, ranchRevenue: 0, storeProfit: 0 };
-                    
                     const prices = branchConfig.prices;
                     const big = Number(branchData.big) || 0;
                     const small = Number(branchData.small) || 0;
-                    
-                    const storeSales = (big * prices.retail) + (small * prices.retail); // Quick Fix for shorthand
                     const calcSales = (big * prices.big.retail) + (small * prices.small.retail);
                     const calcRev = (big * prices.big.cost) + (small * prices.small.cost);
-                    
                     return { storeSales: calcSales, ranchRevenue: calcRev, storeProfit: calcSales - calcRev };
                 };
 
                 const calcDailyTotals = (recordData, specificOrg = null, specificBranch = null) => {
                     let totalStoreSales = 0, totalRanchRevenue = 0, totalStoreProfit = 0, bigCount = 0, smallCount = 0;
-
                     for (const [orgId, branches] of Object.entries(recordData.records)) {
                         if (specificOrg && orgId !== specificOrg) continue;
-                        
                         for (const [branchId, branchData] of Object.entries(branches)) {
                             if (specificBranch && branchId !== specificBranch) continue;
-
                             const fin = calcBranchFinancials(orgId, branchId, branchData);
                             totalStoreSales += fin.storeSales;
                             totalRanchRevenue += fin.ranchRevenue;
@@ -418,39 +522,21 @@
                 const totalCurrentBig = computed(() => currentFormTotals.value.totals.big);
                 const totalCurrentSmall = computed(() => currentFormTotals.value.totals.small);
 
-                // 3. 過濾器邏輯：攔截並重算特定據點的月結帳單
                 const filteredHistory = computed(() => {
                     const sorted = [...dbRecords.value].sort((a, b) => new Date(b.rawDate) - new Date(a.rawDate));
                     const groups = {};
-                    
                     const [targetOrg, targetBranch] = filterOption.value === 'ALL' ? [null, null] : filterOption.value.split('|');
 
                     sorted.forEach(record => {
-                        // 針對特定過濾重算該筆紀錄的財務
                         const filteredStats = calcDailyTotals(record, targetOrg, targetBranch);
-                        
-                        // 如果該過濾條件下數量為 0，則跳過不顯示這一天
                         if (filteredStats.totals.big === 0 && filteredStats.totals.small === 0) return;
-
                         const d = new Date(record.rawDate);
                         const monthKey = `${d.getFullYear()}年${String(d.getMonth() + 1).padStart(2, '0')}月`;
+                        if (!groups[monthKey]) groups[monthKey] = { records: [], financials: { storeSales: 0, ranchRevenue: 0, storeProfit: 0 } };
                         
-                        if (!groups[monthKey]) {
-                            groups[monthKey] = {
-                                records: [],
-                                financials: { storeSales: 0, ranchRevenue: 0, storeProfit: 0 }
-                            };
-                        }
-                        
-                        // 建立一個深拷貝來顯示過濾後的該日明細
                         const displayRecord = JSON.parse(JSON.stringify(record));
-                        
                         if (targetOrg && targetBranch) {
-                            displayRecord.filteredRecords = {
-                                [targetOrg]: {
-                                    [targetBranch]: displayRecord.records[targetOrg][targetBranch]
-                                }
-                            };
+                            displayRecord.filteredRecords = { [targetOrg]: { [targetBranch]: displayRecord.records[targetOrg][targetBranch] } };
                         } else {
                             displayRecord.filteredRecords = displayRecord.records;
                         }
@@ -463,23 +549,33 @@
                     return groups;
                 });
 
-                // 首頁戰情板永遠看全部 (ALL) 的最新月
-                const currentMonthTitle = computed(() => {
-                    const sorted = [...dbRecords.value].sort((a, b) => new Date(b.rawDate) - new Date(a.rawDate));
-                    if(sorted.length === 0) {
+                // 首頁月份切換邏輯
+                const availableMonths = computed(() => {
+                    const months = new Set();
+                    dbRecords.value.forEach(record => {
+                        const d = new Date(record.rawDate);
+                        months.add(`${d.getFullYear()}年${String(d.getMonth() + 1).padStart(2, '0')}月`);
+                    });
+                    const arr = Array.from(months).sort().reverse();
+                    if(arr.length === 0) {
                         const d = new Date();
-                        return `${d.getFullYear()}年${String(d.getMonth() + 1).padStart(2, '0')}月`;
+                        arr.push(`${d.getFullYear()}年${String(d.getMonth() + 1).padStart(2, '0')}月`);
                     }
-                    const latestDate = new Date(sorted[0].rawDate);
-                    return `${latestDate.getFullYear()}年${String(latestDate.getMonth() + 1).padStart(2, '0')}月`;
+                    return arr;
                 });
+                
+                const currentMonthIndex = ref(0);
+                const displayMonthTitle = computed(() => availableMonths.value[currentMonthIndex.value] || '無資料');
 
-                const currentMonthStats = computed(() => {
+                const prevMonth = () => { if (currentMonthIndex.value > 0) currentMonthIndex.value--; };
+                const nextMonth = () => { if (currentMonthIndex.value < availableMonths.value.length - 1) currentMonthIndex.value++; };
+
+                const selectedMonthStats = computed(() => {
                     let rev = 0, sales = 0, prof = 0;
                     dbRecords.value.forEach(record => {
                         const d = new Date(record.rawDate);
                         const mKey = `${d.getFullYear()}年${String(d.getMonth() + 1).padStart(2, '0')}月`;
-                        if (mKey === currentMonthTitle.value) {
+                        if (mKey === displayMonthTitle.value) {
                              rev += record.financials.ranchRevenue;
                              sales += record.financials.storeSales;
                              prof += record.financials.storeProfit;
@@ -488,26 +584,122 @@
                     return { storeSales: sales, ranchRevenue: rev, storeProfit: prof };
                 });
 
-                // 4. Firebase 資料監聽與寫入
+                const contractsList = ref([]);
+                const createEmptyContract = () => ({
+                    name: '', startDate: getTodayStr(), payDate: getTodayStr(), count: 4, amount: 600
+                });
+                const contractForm = ref(createEmptyContract());
+                const currentEditContractFbKey = ref(null);
+                const isEditingContract = computed(() => currentEditContractFbKey.value !== null);
+
+                const contractGeneratedText = computed(() => {
+                    if (!contractForm.value.startDate || contractForm.value.count < 1) return '';
+                    let text = `您好，羊奶已送達～ 再請記得領取唷！謝謝\n\n更新，預計配送日期如下：\n`;
+                    let currentDate = new Date(contractForm.value.startDate);
+                    const payDateObj = new Date(contractForm.value.payDate);
+                    const payDateText = `${payDateObj.getMonth() + 1}.${String(payDateObj.getDate()).padStart(2, '0')}`;
+
+                    for (let i = 0; i < contractForm.value.count; i++) {
+                        const m = currentDate.getMonth() + 1;
+                        const d = String(currentDate.getDate()).padStart(2, '0');
+                        const weekDays = ['日','ㄧ','二','三','四','五','六'];
+                        const w = weekDays[currentDate.getDay()];
+                        let line = `✅${m}/${d}(${w})`;
+                        if (i === 0 && contractForm.value.amount > 0) {
+                            line += ` ${payDateText}已付${contractForm.value.amount}元`;
+                        }
+                        text += line + '\n';
+                        currentDate.setDate(currentDate.getDate() + 7);
+                    }
+                    text += '謝謝';
+                    return text;
+                });
+
+                const copyContractMessage = async () => {
+                    try {
+                        await navigator.clipboard.writeText(contractGeneratedText.value);
+                        alert(`✅ 訊息已複製！可直接傳送給 ${contractForm.value.name || '客戶'}`);
+                    } catch (err) {
+                        alert('複製失敗，請手動複製。');
+                    }
+                };
+
+                const saveContract = async () => {
+                    if (!contractForm.value.name.trim()) return alert("請填寫客戶姓名！");
+                    isSyncing.value = true;
+                    try {
+                        const payload = { ...contractForm.value, id: contractForm.value.id || Date.now() };
+                        if (isEditingContract.value) {
+                            const updates = {};
+                            updates[`/${CONTRACTS_DB_PATH}/${currentEditContractFbKey.value}`] = payload;
+                            await update(fbRef(db), updates);
+                            alert('✅ 合約已更新！');
+                        } else {
+                            await push(fbRef(db, CONTRACTS_DB_PATH), payload);
+                            alert('✅ 新合約已建立！');
+                        }
+                        cancelEditContract();
+                    } catch (err) {
+                        alert("儲存失敗，請檢查網路！");
+                    }
+                    isSyncing.value = false;
+                };
+
+                const editContract = (c) => {
+                    contractForm.value = JSON.parse(JSON.stringify(c));
+                    currentEditContractFbKey.value = c.fbKey;
+                    window.scrollTo(0, 0);
+                };
+
+                const deleteContract = async (c) => {
+                    if(confirm(`⚠️ 確定要刪除「${c.name}」的合約紀錄嗎？`)) {
+                        try {
+                            await remove(fbRef(db, `${CONTRACTS_DB_PATH}/${c.fbKey}`));
+                            alert('✅ 合約已刪除！');
+                        } catch(err) { alert('刪除失敗！'); }
+                    }
+                };
+
+                const cancelEditContract = () => {
+                    contractForm.value = createEmptyContract();
+                    currentEditContractFbKey.value = null;
+                };
+
                 onMounted(() => {
                     isSyncing.value = true;
-                    const tasksRef = fbRef(db, DB_PATH);
-                    onValue(tasksRef, (snapshot) => {
+                    
+                    onValue(fbRef(db, CONFIG_DB_PATH), (snapshot) => {
                         const data = snapshot.val();
                         if (data) {
-                            dbRecords.value = Object.keys(data).map(key => ({
-                                fbKey: key, // 綁定 Firebase 唯一 ID
-                                ...data[key]
-                            }));
+                            for (let org in data) {
+                                if(orgConfig.value[org]) {
+                                    data[org].branches.forEach(dbBranch => {
+                                        let localBranch = orgConfig.value[org].branches.find(b => b.id === dbBranch.id);
+                                        if (localBranch) { localBranch.prices = dbBranch.prices; }
+                                    });
+                                }
+                            }
+                        }
+                    });
+
+                    onValue(fbRef(db, DAILY_DB_PATH), (snapshot) => {
+                        const data = snapshot.val();
+                        if (data) {
+                            dbRecords.value = Object.keys(data).map(key => ({ fbKey: key, ...data[key] }));
                         } else {
                             dbRecords.value = [];
                         }
+                    }, (err) => console.error(err));
+
+                    onValue(fbRef(db, CONTRACTS_DB_PATH), (snapshot) => {
+                        const data = snapshot.val();
+                        if (data) {
+                            contractsList.value = Object.keys(data).map(key => ({ fbKey: key, ...data[key] })).reverse();
+                        } else {
+                            contractsList.value = [];
+                        }
                         isSyncing.value = false;
-                    }, (error) => {
-                        console.error("Firebase Read Failed: ", error);
-                        alert("網路連線異常，無法同步雲端資料庫。");
-                        isSyncing.value = false;
-                    });
+                    }, (err) => console.error(err));
                 });
 
                 const saveRecord = async () => {
@@ -526,40 +718,41 @@
 
                         if (isEditing.value) {
                             const updates = {};
-                            updates[`/${DB_PATH}/${currentEditFbKey.value}`] = recordData;
+                            updates[`/${DAILY_DB_PATH}/${currentEditFbKey.value}`] = recordData;
                             await update(fbRef(db), updates);
                             alert('✅ 紀錄已更新至雲端！');
                         } else {
-                            // 檢查日期重複
                             const existing = dbRecords.value.find(r => r.rawDate === form.value.rawDate);
                             if (existing) {
-                                if(confirm('⚠️ 雲端已存在這天的紀錄，請問要覆蓋嗎？')) {
+                                let info = `日期：${existing.displayDate}\n`;
+                                info += `歷史大瓶總數：${existing.totalBig} | 小瓶總數：${existing.totalSmall}\n`;
+                                info += `目前牧場進帳：$${existing.financials.ranchRevenue}\n\n`;
+                                info += `確定要覆蓋這筆資料嗎？\n(若為不同站點分次登錄，建議取消並至「帳單」頁面點選「編輯」來附加資料)`;
+                                
+                                if(confirm(`⚠️ 雲端已存在這天的紀錄！\n\n${info}`)) {
                                     const updates = {};
-                                    updates[`/${DB_PATH}/${existing.fbKey}`] = recordData;
+                                    updates[`/${DAILY_DB_PATH}/${existing.fbKey}`] = recordData;
                                     await update(fbRef(db), updates);
                                 } else {
                                     isSyncing.value = false;
                                     return;
                                 }
                             } else {
-                                await push(fbRef(db, DB_PATH), recordData);
+                                await push(fbRef(db, DAILY_DB_PATH), recordData);
                             }
                             alert('✅ 新紀錄已同步至 Firebase！');
                         }
                         cancelEdit();
                     } catch (error) {
-                        console.error("Firebase Write Failed: ", error);
                         alert("寫入失敗，請檢查網路連線。");
                     }
                     isSyncing.value = false;
                 };
 
                 const editRecord = (record) => {
-                    // 將缺少的節點補齊 (歷史資料相容處理)
                     const fullForm = createEmptyForm();
                     fullForm.rawDate = record.rawDate;
                     fullForm.id = record.id;
-                    
                     for (const orgId in record.records) {
                         for (const branchId in record.records[orgId]) {
                             if (fullForm.records[orgId] && fullForm.records[orgId][branchId]) {
@@ -567,7 +760,6 @@
                             }
                         }
                     }
-                    
                     form.value = fullForm;
                     currentEditId.value = record.id;
                     currentEditFbKey.value = record.fbKey;
@@ -581,48 +773,37 @@
                     currentEditFbKey.value = null;
                 };
 
-                // Excel ETL 直接上雲端
                 const handleFileUpload = (event) => {
                     const file = event.target.files[0];
                     if (!file) return;
-
                     const reader = new FileReader();
                     reader.onload = async (e) => {
                         isSyncing.value = true;
                         try {
                             const data = new Uint8Array(e.target.result);
                             const workbook = XLSX.read(data, {type: 'array'});
-                            
                             const sheetName = '出貨明細';
                             if (!workbook.SheetNames.includes(sheetName)) {
                                 alert('找不到「出貨明細」頁籤！');
-                                isSyncing.value = false;
-                                return;
+                                isSyncing.value = false; return;
                             }
-
                             const jsonData = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], {header: 1, raw: false});
                             const updates = {};
                             let count = 0;
-
                             for (let i = 4; i < jsonData.length; i++) {
                                 const row = jsonData[i];
                                 if (!row || row.length === 0 || row[0] === '合計' || !row[0]) continue;
-
-                                let rawDateStr = String(row[0]).replace(/\//g, '-');
-                                let parsedDate = new Date(rawDateStr);
+                                let parsedDate = new Date(String(row[0]).replace(/\//g, '-'));
                                 if(isNaN(parsedDate)) continue;
-
                                 const formattedRawDate = parsedDate.toISOString().split('T')[0];
                                 const m = String(parsedDate.getMonth() + 1).padStart(2, '0');
                                 const d = String(parsedDate.getDate()).padStart(2, '0');
                                 const week = ['日','一','二','三','四','五','六'][parsedDate.getDay()];
-
                                 const newRecordData = createEmptyForm();
                                 newRecordData.rawDate = formattedRawDate;
                                 newRecordData.records['tucheng']['hq'] = { big: Number(row[1]) || 0, small: Number(row[2]) || 0, note: '' };
                                 newRecordData.records['tucheng']['qingshui'] = { big: Number(row[3]) || 0, small: Number(row[4]) || 0, note: '' };
                                 newRecordData.records['tucheng']['shop'] = { big: Number(row[5]) || 0, small: Number(row[6]) || 0, note: row[7] || '' };
-
                                 const stats = calcDailyTotals(newRecordData);
                                 const finalRecord = {
                                     id: Date.now() + Math.random(),
@@ -633,26 +814,18 @@
                                     totalSmall: stats.totals.small,
                                     financials: stats.financials
                                 };
-
-                                // 覆蓋邏輯
                                 const existing = dbRecords.value.find(r => r.rawDate === formattedRawDate);
                                 if (existing) {
-                                    updates[`/${DB_PATH}/${existing.fbKey}`] = finalRecord;
+                                    updates[`/${DAILY_DB_PATH}/${existing.fbKey}`] = finalRecord;
                                 } else {
-                                    // 為了批次寫入，手動建立假 Key
-                                    updates[`/${DB_PATH}/IMPORT_${formattedRawDate}_${Date.now()}`] = finalRecord;
+                                    updates[`/${DAILY_DB_PATH}/IMPORT_${formattedRawDate}_${Date.now()}`] = finalRecord;
                                 }
                                 count++;
                             }
-                            
                             await update(fbRef(db), updates);
                             alert(`✅ 成功萃取並上傳 ${count} 筆歷史紀錄至 Firebase！`);
                             activeTab.value = 'history';
-                            
-                        } catch (error) {
-                            alert('讀取或上傳失敗，請確認網路連線與檔案格式。');
-                            console.error(error);
-                        }
+                        } catch (error) { alert('讀取或上傳失敗，請確認檔案格式。'); }
                         isSyncing.value = false;
                     };
                     reader.readAsArrayBuffer(file);
@@ -670,39 +843,16 @@
                     return `${getOrgName(orgId)} - ${getBranchName(orgId, branchId)}`;
                 };
 
-                const generatedText = computed(() => {
-                    let text = `🤩🤩報告‼️\n${formattedDateTitle.value}，送達資訊：\n\n`;
-                    for (const [orgId, orgData] of Object.entries(orgConfig.value)) {
-                        let hasDataInOrg = false;
-                        let orgText = `【${orgData.name}】\n`;
-                        for (const branch of orgData.branches) {
-                            const bData = form.value.records[orgId][branch.id];
-                            if (bData && (bData.big > 0 || bData.small > 0)) {
-                                hasDataInOrg = true;
-                                orgText += `🔸${branch.name}\n`;
-                                if (bData.big > 0) orgText += `🔺羊奶950g 大瓶：${bData.big}\n`;
-                                if (bData.small > 0) orgText += `🔺羊奶500g 中瓶：${bData.small}\n`;
-                                if (bData.note) orgText += `(${bData.note})\n`;
-                            }
-                        }
-                        if (hasDataInOrg) text += orgText + '\n';
-                    }
-                    text += `🙏感謝🙏🙏🙏\n\n共計\n大瓶：${totalCurrentBig.value}\n中瓶：${totalCurrentSmall.value}`;
-                    return text;
-                });
-
-                const copyToClipboard = async () => {
-                    try { await navigator.clipboard.writeText(generatedText.value); alert('✅ 複製成功！'); } 
-                    catch (err) { alert('複製失敗。'); }
-                };
-
                 return {
                     activeTab, orgConfig, form, isEditing, isSyncing,
                     currentOrgId, currentBranchId, currentOrgBranches, currentFormData, formattedDateTitle,
-                    totalCurrentBig, totalCurrentSmall, currentMonthTitle, currentMonthStats,
+                    totalCurrentBig, totalCurrentSmall, 
+                    displayMonthTitle, selectedMonthStats, currentMonthIndex, prevMonth, nextMonth,
                     dbRecords, filteredHistory, filterOption,
                     saveRecord, editRecord, cancelEdit, handleFileUpload,
-                    generatedText, copyToClipboard, getOrgName, getBranchName, getFilterName, calcBranchFinancials
+                    getOrgName, getBranchName, getFilterName, calcBranchFinancials, saveConfigToCloud,
+                    contractsList, contractForm, isEditingContract, contractGeneratedText,
+                    saveContract, editContract, deleteContract, cancelEditContract, copyContractMessage
                 }
             }
         }).mount('#app')
